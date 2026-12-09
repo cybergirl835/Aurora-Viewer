@@ -1091,16 +1091,8 @@ fn finish_face(f: &aurora_assets::MeshFace, mut verts: Vec<Vertex>, xform: Optio
     // (the vertex each one comes from, when the tangents split some)
     let mut sources: Option<Vec<u16>> = None;
     let scale = Vec3::from_array(f.normalized_scale.unwrap_or([1.0; 3]));
-    if let Some(corners) = super::tangents::mesh_corner_tangents(&f.positions, &f.normals, &f.uvs, &f.indices, scale) {
-        match super::tangents::weld(&verts, &f.indices, &corners, xform) {
-            Some(welded) => {
-                verts = welded.vertices;
-                indices = welded.indices;
-                sources = Some(welded.sources);
-            }
-            None => super::tangents::pack_volume_tangents(&mut verts, &f.indices),
-        }
-    }
+    let _ = (scale, xform);
+    super::tangents::pack_volume_tangents(&mut verts, &f.indices);
     if legacy_triangle_order() {
         aurora_assets::legacy_triangle_order(&mut indices, verts.len());
     }

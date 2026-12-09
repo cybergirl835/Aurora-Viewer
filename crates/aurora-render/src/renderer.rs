@@ -17604,7 +17604,7 @@ impl Backend {
                     }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: None,
+                timestamp_writes: ts_span(&self.timer, Some(MARK_TERRAIN_END), Some(MARK_OBJECTS_END)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
