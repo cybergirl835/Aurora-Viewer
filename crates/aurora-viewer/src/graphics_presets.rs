@@ -69,7 +69,7 @@
 //! on Medium, and the one-time move of a Mac profile still exactly on that
 //! former default.
 
-use crate::settings::{MAX_TEXTURE_RESOLUTION, Settings};
+use crate::settings::{DEFAULT_PROBE_RESOLUTION, MAX_TEXTURE_RESOLUTION, Settings};
 
 pub(crate) mod saved;
 
@@ -132,6 +132,7 @@ impl Preset {
                 ssr: false,
                 reflection_probes: 0,
                 probe_count: 8,
+                probe_resolution: 128,
                 antialiasing: 0,
                 blend_order: 0,
                 anisotropy: 1,
@@ -165,6 +166,7 @@ impl Preset {
                 ssr: false,
                 reflection_probes: 0,
                 probe_count: 32,
+                probe_resolution: 128,
                 antialiasing: 0,
                 blend_order: 0,
                 anisotropy: 1,
@@ -197,6 +199,7 @@ impl Preset {
                 ssr: false,
                 reflection_probes: 1,
                 probe_count: 64,
+                probe_resolution: DEFAULT_PROBE_RESOLUTION,
                 antialiasing: 1,
                 blend_order: 4,
                 anisotropy: 8,
@@ -231,6 +234,7 @@ impl Preset {
                 ssr: false,
                 reflection_probes: 2,
                 probe_count: 128,
+                probe_resolution: DEFAULT_PROBE_RESOLUTION,
                 antialiasing: 6,
                 blend_order: 4,
                 anisotropy: 8,
@@ -433,6 +437,7 @@ pub(crate) fn deluxe_v45() -> Values {
         ssr: false,
         reflection_probes: 3,
         probe_count: 256,
+        probe_resolution: 512,
         antialiasing: 6,
         blend_order: 4,
         anisotropy: 16,
@@ -813,6 +818,8 @@ pub struct Values {
     pub ssr: bool,
     pub reflection_probes: u8,
     pub probe_count: u32,
+    #[serde(default = "default_probe_resolution")]
+    pub probe_resolution: u32,
     pub antialiasing: u8,
     /// `Settings::blend_order`: the sorted order in Potato and Low, the exact
     /// one at its finest above (a backup or a saved preset written before
@@ -909,6 +916,10 @@ fn max_texture_resolution() -> u32 {
     MAX_TEXTURE_RESOLUTION
 }
 
+fn default_probe_resolution() -> u32 {
+    DEFAULT_PROBE_RESOLUTION
+}
+
 impl Values {
     /// The values as the page's sliders show them: a setting moved back by
     /// hand to what its level shows reads as that level again, not custom
@@ -1002,6 +1013,7 @@ impl Values {
             ssr: s.ssr,
             reflection_probes: s.reflection_probes,
             probe_count: s.probe_count,
+            probe_resolution: crate::settings::probe_resolution_choice(s.probe_resolution),
             antialiasing: s.antialiasing,
             blend_order: s.blend_order,
             anisotropy: s.anisotropy,
@@ -1045,6 +1057,7 @@ impl Values {
         s.ssr = self.ssr;
         s.reflection_probes = self.reflection_probes;
         s.probe_count = self.probe_count;
+        s.probe_resolution = crate::settings::probe_resolution_choice(self.probe_resolution);
         s.antialiasing = self.antialiasing;
         s.blend_order = self.blend_order;
         s.anisotropy = self.anisotropy;
