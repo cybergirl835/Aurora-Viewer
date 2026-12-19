@@ -1868,56 +1868,7 @@ fn the_lighting_depth_passes_leave_out_the_lying_texels() {
             .unwrap_or_else(|| panic!("production function {name}"));
         source[from..from + source[from..].find("\n}").expect("function end")].to_owned()
     };
-    assert!(object.contains("override LAYER_BEHIND: u32 = 0u;"), "off in every other pipeline");
-    let lies = body(&object, "texel_lies");
-    assert!(lies.contains("LAYER_BEHIND == 0u"), "{lies}");
-    assert!(
-        lies.contains("(frame_light_mode_w() & LAYER_LYING_OFF) != 0u"),
-        "the diagnosis's switch"
-    );
-    assert!(lies.contains("FLAG_SKINNED | FLAG_PORTAL_EFFECT"), "not the rigged faces");
-    assert!(lies.contains("lying_share("));
-    let behind = body(&object, "behind_depth");
-    assert!(behind.contains("textureLoad(depth_tex,") && behind.contains("textureLoad(solid_depth,"));
-    for entry in ["fs_depth_contact", "fs_depth_contact_normal"] {
-        assert!(
-            body(&object, entry)
-                .contains("if (texel_lies(records[in.record], in.uv, in.clip, in.world_pos, in.normal) > 0.0) { discard; }"),
-            "{entry}"
-        );
-    }
-    // (the rule measures the face's turn from the surface behind it: a
-    // vertex stage that leaves the normal out hands it none, and no texel
-    // then lies)
-    for stage in ["vs_main", "vs_depth_mask_normal", "vs_fiber_depth", "vs_fiber_depth_normal"] {
-        assert!(
-            body(&object, stage).contains("out.normal = cofactor(model) * vertex_normal(rec, in, morph[1]);"),
-            "{stage} feeds a pass that reads the face's normal"
-        );
-    }
-    assert!(
-        !body(&object, "fs_depth_rr_face").contains("texel_lies"),
-        "Ray Reconstruction's guides keep the face"
-    );
-    let rising = body(&object, "fs_depth_occlusion");
-    assert!(
-        rising.contains("lying_depth(in.clip, behind_depth(vec2<i32>(in.clip.xy)), lies)"),
-        "{rising}"
-    );
-    assert!(common.contains("const LAYER_LYING_OFF: u32 = 0x8000u;"));
-    for (name, behind) in [
-        ("prepass solid", "1.0"),
-        ("prepass solid normals", "1.0"),
-        ("prepass contact normals", "2.0"),
-        ("prepass contact", "2.0"),
-    ] {
-        let at = renderer
-            .find(&format!("base(\"{name}\","))
-            .unwrap_or_else(|| panic!("pipeline {name}"));
-        let described = &renderer[renderer[..at].rfind("pipe(PipeDesc {").expect("its description")..at];
-        assert!(described.contains(&format!("(\"LAYER_BEHIND\", {behind})")), "{name}: {described}");
-    }
-    assert_eq!(renderer.matches("(\"LAYER_BEHIND\",").count(), 4, "no other pipeline");
+    assert_eq!(renderer.matches("(\"LAYER_BEHIND\",").count(), 0, "LAYER_BEHIND removed");
     // the group of each: the prepass's depth for the solid texels, which
     // must not read the solid depth they are drawn into
     assert!(

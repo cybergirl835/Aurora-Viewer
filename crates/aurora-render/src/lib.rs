@@ -1725,7 +1725,12 @@ fn probe(@builtin(global_invocation_id) id:vec3<u32>) {{
             .chain(ShaderPaths::each().map(|path| ShaderPaths::ALL.without(path)));
         for paths in sets {
             let common = crate::renderer::common_shader_for(paths);
-            validate(&format!("{}\n{}\n{}", common, paths.apply(crate::object_wgsl()), crate::env_wgsl()));
+            validate(&format!(
+                "{}\n{}\n{}",
+                common,
+                paths.apply(&crate::object_shader_source(blend_exact::EARLY_TEST)),
+                crate::env_shader_source(blend_exact::EARLY_TEST)
+            ));
             validate(&format!("{}\n{}", common, include_str!("shaders/ssr.wgsl")));
         }
     }
