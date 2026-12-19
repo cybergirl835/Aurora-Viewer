@@ -4162,9 +4162,11 @@ fn fs_blend_once(in: VsOut, @builtin(front_facing) front: bool) -> BlendOnce {
         light = blend_finite(light);
         let cover = clamp(f32(a8) / 255.0, 0.0, 1.0);
         let d_norm = max(in.view_depth, 0.0) / 12.0;
-        let z_w = select(0.0, cover / (1.0 + d_norm * d_norm * d_norm), cover > 0.0);
+        let glow_val = select(0.0, glow, glow8 != 0u);
+        let eff_cover = max(cover, clamp(glow_val, 0.0, 1.0));
+        let z_w = select(0.0, eff_cover / (1.0 + d_norm * d_norm * d_norm), eff_cover > 0.0);
         out.haze = vec4<f32>(min(light * z_w, vec3<f32>(HDR_MAX)), cover * z_w);
-        out.range = vec4<f32>(select(0.0, glow, glow8 != 0u), 0.0, 0.0, cover);
+        out.range = vec4<f32>(glow_val * z_w, z_w, 0.0, cover);
         return out;
     }
     let pixel = blend_pixel(in.clip);
@@ -4686,7 +4688,9 @@ fn blend_compose(clip: vec4<f32>, lit: bool) -> BlendPixel {
         out.through = 1.0;
         let range = textureLoad(blend_range, vec2<i32>(clip.xy), 0);
         let cover = clamp(blend_finite1(range.w), 0.0, 1.0);
-        let glow = blend_finite1(range.r);
+        let glow_w = blend_finite1(range.r);
+        let glow_z = blend_finite1(range.g);
+        let glow = select(0.0, glow_w / max(glow_z, 1e-4), glow_w > 1e-4 && glow_z > 1e-4);
         if (cover <= 1e-4 && glow <= 1e-4) {
             return out;
         }

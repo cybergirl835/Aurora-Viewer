@@ -25274,6 +25274,7 @@ impl ApplicationHandler for App {
         let egui_state = self.egui_state_for(&window, &renderer);
         self.cursor_shown.forget();
         let layout_watch = crate::keybinds::LayoutWatch::new(&window);
+        self.perf.reset_gpu();
         self.gfx = Some(Gfx {
             window,
             shown: false,
