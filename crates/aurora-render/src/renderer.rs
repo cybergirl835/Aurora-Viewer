@@ -20607,15 +20607,6 @@ impl Backend {
                 .filter(|_| water_over_wet && rain_wet && rg.water.1 > 0);
             // (multisampled, that part resolves straight into the copy)
             let into = water_copy.map(|(_, (_, copy))| copy);
-            let mut pass = begin_scene_b_into(
-                &mut encoder,
-                &self.targets,
-                "scene b",
-                last && water_copy.is_none(),
-                into,
-                ts_span(&self.timer, Some(MARK_GLOW_END), (!split && !st_on).then_some(MARK_BLEND_END)),
-            );
-            bind_mesh(&mut pass, &self.groups.b);
             let ssr_pipe = if rt_reflect { &self.pipelines.ssr_rt } else { &self.pipelines.ssr };
             // (the mirror rays' image this frame wrote)
             let gbuf_group = self
@@ -20651,7 +20642,14 @@ impl Backend {
             });
             fsr_before_blend = mask_copy.is_some();
             let whole = water_copy.is_none() && mask_copy.is_none();
-            let mut pass = begin_scene_b_into(&mut encoder, &self.targets, "scene b", last && whole, into);
+            let mut pass = begin_scene_b_into(
+                &mut encoder,
+                &self.targets,
+                "scene b",
+                last && whole,
+                into,
+                ts_span(&self.timer, Some(MARK_GLOW_END), (!split && !st_on).then_some(MARK_BLEND_END)),
+            );
             bind_mesh(&mut pass, &self.groups.b);
             if let Some((ssr, gbg)) = reflections {
                 pass.set_pipeline(ssr);

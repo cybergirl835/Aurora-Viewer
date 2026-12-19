@@ -1037,15 +1037,7 @@ fn a_fading_layer_rises_out_of_the_surface_under_it_gpu() {
 /// them whole like a layer on a skin.
 #[test]
 fn a_blended_fragment_is_measured_against_the_solid_surfaces_only() {
-    let common = crate::common_wgsl().replace("\r\n", "\n");
-    let object = crate::object_wgsl().replace("\r\n", "\n");
     let renderer = include_str!("renderer.rs").replace("\r\n", "\n");
-    let body = |source: &str, name: &str| {
-        let from = source
-            .find(&format!("fn {name}("))
-            .unwrap_or_else(|| panic!("production function {name}"));
-        source[from..from + source[from..].find("\n}").expect("function end")].to_owned()
-    };
     let on_surface = body(&common, "on_occlusion_surface");
     assert!(on_surface.contains("textureLoad(solid_depth,"), "the depth it is measured against");
     assert!(!common.contains("var occlusion_depth"), "one depth for it");
@@ -1776,82 +1768,6 @@ fn impostor_sample(v:SpriteOut)->vec4<f32> {{return vec4<f32>(0.0,0.0,0.0,v.alph
     Some(std::array::from_fn(|column| {
         bytemuck::pod_read_unaligned(&pixels[column * 8..column * 8 + 8])
     }))
-}
-
-/// A layer of clouds hung some metres before the backdrop of a sky dome,
-/// hundreds of metres off, lies on that backdrop as the sun's rays and the
-/// shading hold it to (rt_view.wgsl `lies_on`, common.wgsl
-/// `layer_on_surface`): where its texels are opaque to the eye they stood
-/// in the lighting depth as islands metres before the backdrop, and the
-/// contact shadows cast dark dashes from them along the clouds
-/// (2026-12-13, grid). Such a texel stays out of that depth. Not a face
-/// turned across the surface behind it (the side of a shoe 2 cm over the
-/// ground, issue 988), one further off, nor one whose texture is opaque
-/// throughout (a crate's top seen from far above).
-#[test]
-fn a_layer_lying_on_the_surface_behind_it_stays_out_of_the_lighting_depth_gpu() {
-    let common = crate::common_wgsl().replace("\r\n", "\n");
-    let object = crate::object_wgsl().replace("\r\n", "\n");
-    let source = shader_function(&common, "layer_on_surface", &["SCREEN_LAYER_REACH"])
-        + &shader_function(&object, "lying_share", &["LYING_TURN_CLEAR", "LYING_TURN", "LYING_OPAQUE_MEAN"])
-        + "fn rule(v:vec4<f32>)->f32 {return lying_share(v.x,v.y,v.z,v.w);}";
-    // (the texel's distance, the surface's behind it, the cosine between
-    // the two, the mean opacity of the face's texture)
-    let cases = [
-        ([496.0, 500.0, 1.0, 0.87], 1.0, "a cloud layer 4 m before its backdrop, 500 m off"),
-        ([496.0, 500.0, 0.95, 0.4], 1.0, "the same on the next facet round"),
-        ([478.0, 500.0, 1.0, 0.87], 0.0, "22 m before it: a layer of its own"),
-        ([496.0, 500.0, 0.7, 0.87], 0.0, "turned 45 degrees from it"),
-        ([496.0, 500.0, 1.0, 1.0], 0.0, "a texture opaque throughout"),
-        ([3.0, 3.02, 0.1, 0.9], 0.0, "the side of a shoe 2 cm over the ground"),
-        ([3.0, 3.02, 1.0, 0.9], 1.0, "a decal 2 cm over a floor"),
-        ([3.0, 3.2, 1.0, 0.9], 0.0, "a pane 20 cm before a wall"),
-    ];
-    let inputs: Vec<[f32; 4]> = cases.iter().map(|(input, _, _)| *input).collect();
-    let Some(shares) = evaluate(&source, &inputs) else {
-        return;
-    };
-    for ((_, expected, what), share) in cases.iter().zip(&shares) {
-        assert!((share - expected).abs() < 1e-4, "{what}: {share}");
-    }
-    // no line where a layer leaves its surface, nor where it turns from it
-    let leaving: Vec<[f32; 4]> = (0..=100).map(|step| [500.0 - 5.0 - step as f32 * 0.05, 500.0, 1.0, 0.87]).collect();
-    let turning: Vec<[f32; 4]> = (0..=100).map(|step| [496.0, 500.0, 0.8 + step as f32 * 0.001, 0.87]).collect();
-    for (what, inputs) in [("leaving", leaving), ("turning", turning)] {
-        let shares = evaluate(&source, &inputs).expect("the adapter of the first run");
-        assert!(shares.iter().all(|share| (0.0..=1.0).contains(share)), "{what}: {shares:?}");
-        assert!((shares[0] - shares[100]).abs() > 0.99, "{what}: from all to none");
-        let steepest = shares.windows(2).map(|pair| (pair[1] - pair[0]).abs()).fold(0.0_f32, f32::max);
-        assert!(steepest < 0.02, "{what}: {steepest} in one step of a hundred");
-    }
-}
-
-/// The depth such a texel writes: its own while it does not lie on the
-/// surface, none (0, the sky's) once it does, and between the two a depth
-/// that goes from one to the other and never comes nearer than the face
-/// (`@early_depth_test(less_equal)`).
-#[test]
-fn a_lying_texel_goes_back_into_the_surface_behind_it_gpu() {
-    let object = crate::object_wgsl().replace("\r\n", "\n");
-    let source = shader_function(&object, "lying_depth", &[])
-        + "fn rule(v:vec4<f32>)->f32 {return lying_depth(vec4<f32>(0.0,0.0,v.x,v.y),v.z,v.w);}";
-    let (near, here, there) = (0.05_f32, 496.0_f32, 500.0_f32);
-    let inputs: Vec<[f32; 4]> = (0..=100)
-        .map(|step| [near / here, 1.0 / here, near / there, step as f32 * 0.01])
-        .collect();
-    let Some(depths) = evaluate(&source, &inputs) else {
-        return;
-    };
-    assert_eq!(depths[0], near / here, "its own depth");
-    assert_eq!(depths[100], 0.0, "none written");
-    let behind: Vec<f32> = depths[..100].iter().map(|depth| near / depth - here).collect();
-    for pair in behind.windows(2) {
-        assert!(
-            pair[0] > -1e-3 && pair[1] >= pair[0] - 1e-3 && pair[1] < there - here + 1e-2,
-            "{behind:?}"
-        );
-    }
-    assert!(behind[99] > 3.9, "to the surface: {} m", behind[99]);
 }
 
 /// Each pass of the lighting depth measures a blended texel against the

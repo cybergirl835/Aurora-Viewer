@@ -538,7 +538,7 @@ pub(crate) fn object_shader_source(features: wgpu::Features) -> String {
     #[cfg(not(target_os = "macos"))]
     let source: std::borrow::Cow<'static, str> =
         std::borrow::Cow::Owned(source.replace("instance_records[in.instance]", "in.instance"));
-    if features.contains(blend_exact::EARLY_TEST) {
+    if features.contains(crate::blend_exact::EARLY_TEST) {
         source.into_owned()
     } else {
         source
@@ -557,7 +557,7 @@ pub(crate) fn env_shader_source(features: wgpu::Features) -> String {
     #[cfg(not(target_os = "macos"))]
     let source: std::borrow::Cow<'static, str> =
         std::borrow::Cow::Owned(source.replace("instance_records[in.instance]", "in.instance"));
-    if features.contains(blend_exact::EARLY_TEST) {
+    if features.contains(crate::blend_exact::EARLY_TEST) {
         source.into_owned()
     } else {
         source.replace("@early_depth_test(less_equal)", "")
@@ -1728,8 +1728,8 @@ fn probe(@builtin(global_invocation_id) id:vec3<u32>) {{
             validate(&format!(
                 "{}\n{}\n{}",
                 common,
-                paths.apply(&crate::object_shader_source(blend_exact::EARLY_TEST)),
-                crate::env_shader_source(blend_exact::EARLY_TEST)
+                paths.apply(&crate::object_shader_source(crate::blend_exact::EARLY_TEST)),
+                crate::env_shader_source(crate::blend_exact::EARLY_TEST)
             ));
             validate(&format!("{}\n{}", common, include_str!("shaders/ssr.wgsl")));
         }
