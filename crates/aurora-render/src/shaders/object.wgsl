@@ -1186,7 +1186,7 @@ fn cs_depth_commands(@builtin(global_invocation_id) id: vec3<u32>) {
 
 @vertex
 fn vs_fiber_depth(in: VsIn) -> VsOut {
-    let rec = records[in.instance];
+    let rec = records[instance_records[in.instance]];
     if (depth_contact_none(rec) || depth_fiber_none(rec)) {
         var none: VsOut;
         none.clip = vec4<f32>(2.0, 2.0, 0.5, 1.0);
@@ -1202,13 +1202,13 @@ fn vs_fiber_depth(in: VsIn) -> VsOut {
     // (`texel_lies` measures the face's turn from the surface behind it)
     out.normal = cofactor(model) * vertex_normal(rec, in, morph[1]);
     out.uv = diffuse_uv(face_st(in, rec), rec, frame.anim_clock.zw);
-    out.record = in.instance;
+    out.record = instance_records[in.instance];
     return out;
 }
 
 @vertex
 fn vs_fiber_depth_normal(in: VsIn) -> DepthMaskOut {
-    let rec = records[in.instance];
+    let rec = records[instance_records[in.instance]];
     if (depth_contact_none(rec) || depth_fiber_none(rec)) {
         var none: DepthMaskOut;
         none.clip = vec4<f32>(2.0, 2.0, 0.5, 1.0);
@@ -1223,7 +1223,7 @@ fn vs_fiber_depth_normal(in: VsIn) -> DepthMaskOut {
     out.world_pos = ep.xyz + frame.eye.xyz;
     out.normal = cofactor(model) * vertex_normal(rec, in, morph[1]);
     out.uv = diffuse_uv(face_st(in, rec), rec, frame.anim_clock.zw);
-    out.record = in.instance;
+    out.record = instance_records[in.instance];
     let motion = motion_clips(rec, in, rest, ep);
     out.motion_cur = motion[0];
     out.motion_prev = motion[1];
@@ -5152,13 +5152,13 @@ fn in_poser_part(joint: u32) -> bool {
 
 @vertex
 fn vs_part_mask(in: VsIn) -> PoserPartOut {
-    let rec = records[in.instance];
+    let rec = records[instance_records[in.instance]];
     let ep = eye_model(rec, in) * vec4<f32>(vertex_position(rec, in), 1.0);
     var out: PoserPartOut;
     out.clip = eye_clip(rec, ep);
     out.world_pos = ep.xyz + frame.eye.xyz;
     out.uv = poser_part_uv(rec, in);
-    out.record = in.instance;
+    out.record = instance_records[in.instance];
     out.part = 0.0;
     if ((rec.flags.x & FLAG_SKINNED) != 0u) {
         let w = in.weights;
@@ -5220,13 +5220,13 @@ fn poser_pick_class(joint: u32) -> u32 {
 
 @vertex
 fn vs_part_pick(in: VsIn) -> PoserPickOut {
-    let rec = records[in.instance];
+    let rec = records[instance_records[in.instance]];
     let ep = eye_model(rec, in) * vec4<f32>(vertex_position(rec, in), 1.0);
     var out: PoserPickOut;
     out.clip = eye_clip(rec, ep);
     out.world_pos = ep.xyz + frame.eye.xyz;
     out.uv = poser_part_uv(rec, in);
-    out.record = in.instance;
+    out.record = instance_records[in.instance];
     out.parts_lo = vec4<f32>(0.0);
     out.parts_hi = vec4<f32>(0.0);
     let total = dot(in.weights, vec4<f32>(1.0));
@@ -5295,7 +5295,7 @@ struct PickOut {
 
 @vertex
 fn vs_pick(in: VsIn) -> PickOut {
-    let rec = records[in.instance];
+    let rec = records[instance_records[in.instance]];
     let model = eye_model(rec, in);
     let ep = model * vec4<f32>(vertex_position(rec, in), 1.0);
     var out: PickOut;
@@ -5303,7 +5303,7 @@ fn vs_pick(in: VsIn) -> PickOut {
     let st = face_st(in, rec);
     out.st = st;
     out.uv = diffuse_uv(st, rec, frame.anim_clock.zw);
-    out.record = in.instance;
+    out.record = instance_records[in.instance];
     out.world_pos = ep.xyz + frame.eye.xyz;
     return out;
 }
@@ -5408,12 +5408,12 @@ struct ShadowParams {
 
 @vertex
 fn vs_shadow(in: VsIn) -> ShadowOut {
-    let rec = records[in.instance];
+    let rec = records[instance_records[in.instance]];
     let wp = skinned_model(rec, in) * vec4<f32>(vertex_position(rec, in), 1.0);
     var out: ShadowOut;
     out.clip = shadow_params.vp * wp;
     out.uv = diffuse_uv(face_st(in, rec), rec, shadow_params.anim_clock.zw);
-    out.record = in.instance;
+    out.record = instance_records[in.instance];
     out.world_pos = wp.xyz;
     return out;
 }
