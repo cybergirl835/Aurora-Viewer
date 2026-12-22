@@ -7248,7 +7248,7 @@ impl Scene {
             // where the old level still covers the new one (lod_fade.rs)
             // Negative radius marks avatar draws so the CPU distant filter
             // skips them (matching gpu_cull.rs); occlusion takes `.abs()`.
-            let cmd_r = if is_avatar { -sr.abs() } else { sr };
+            let cmd_r = if avatar { -sr.abs() } else { sr };
             for f in self.lod_fade.old_faces(idx) {
                 if f.glow && face_in_view(f) && f.pass != Pass::Blend && f.pass != Pass::Hidden {
                     let cmd = f.cmd.with_bounds(sc, cmd_r);
