@@ -18474,7 +18474,7 @@ impl Backend {
             self.occlusion.encode_prepare(&self.device, &mut encoder, &self.indirect);
         }
         {
-            let ts = if take_first() && self.timer.marks {
+            let ts = if take_first() && self.timer.as_ref().is_some_and(|t| t.marks) {
                 ts_begin(&self.timer)
             } else {
                 ts_span(&self.timer, Some(MARK_SHADOWS_END), Some(MARK_DEPTH_END))
