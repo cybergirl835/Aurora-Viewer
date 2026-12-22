@@ -18423,3 +18423,10 @@ import-li-reason-physics = Fixé par la physique : sa forme de collision est lou
 import-li-levels-head = D’où vient le poids du téléchargement
 ui-options-probe-resolution = Résolution des sondes
 ui-options-probe-resolution-help = Résolution des faces de cube des sondes de réflexion (128, 256 ou 512 px ; des valeurs plus élevées affinent les reflets sur le verre et le métal lisse au prix de plus de mémoire vidéo).
+
+ui-options-distant-cull-hint = Ignorer les petits objets éloignés au-delà de la distance de début d’élimination pour améliorer la fluidité dans les régions chargées.
+ui-options-distant-cull-distance = Distance de début d’élimination lointaine
+ui-options-distant-cull-distance-hint = Distance en mètres au-delà de laquelle les petits objets sous le seuil de taille sont ignorés (25 m par défaut).
+ui-options-distant-cull-ratio = Seuil des petits objets éloignés
+ui-options-distant-cull-ratio-hint = Rapport minimal rayon/distance conservé visible (0,25 % par défaut ; des valeurs plus élevées ignorent des objets éloignés plus grands).
+ui-options-distant-cull = Élimination des petits objets éloignés

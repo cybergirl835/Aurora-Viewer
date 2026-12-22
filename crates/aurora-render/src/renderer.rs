@@ -2582,7 +2582,8 @@ impl GpuTimer {
                                 };
                                 if v.is_finite() && (0.0..500.0).contains(&v) { v } else { 0.0 }
                             };
-                            let sh = span(MARK_SHADOW_BEGIN, MARK_SHADOWS_END) + span(MARK_SHADOWS_END, MARK_DEPTH_END);
+                            let sh_start = if ts[MARK_SHADOW_BEGIN as usize] > 0 { MARK_SHADOW_BEGIN } else { 0 };
+                            let sh = span(sh_start, MARK_SHADOWS_END) + span(MARK_SHADOWS_END, MARK_DEPTH_END);
                             let ssao = span(MARK_DEPTH_END, MARK_SSAO_END);
                             let obj = span(MARK_TERRAIN_END, MARK_OBJECTS_END);
                             let tr = span(MARK_GLOW_END, MARK_BLEND_END);
@@ -9490,7 +9491,7 @@ impl Backend {
                 depth_compare: wgpu::CompareFunction::Greater,
                 constants: &[
                     ("DEPTH_FACE_CULL", 1.0),
-                    ("LAYER_BEHIND", if cfg!(target_os = "macos") { 0.0 } else { 2.0 }),
+                    ("LAYER_BEHIND", 2.0),
                 ],
                 ..base("prepass contact", depth_vs, "fs_opaque")
             })
@@ -9506,7 +9507,7 @@ impl Backend {
                     ("DEPTH_CONTACT_ALPHA", SCREEN_SOLID_ALPHA),
                     ("TRACE_RECEIVER_PASS", 1.0),
                     ("DEPTH_FACE_CULL", 1.0),
-                    ("LAYER_BEHIND", if cfg!(target_os = "macos") { 0.0 } else { 1.0 }),
+                    ("LAYER_BEHIND", 1.0),
                 ],
                 ..base("prepass solid", depth_vs, "fs_opaque")
             })
@@ -9585,7 +9586,7 @@ impl Backend {
                     ("DEPTH_CONTACT_ALPHA", SCREEN_BLEND_ALPHA),
                     ("TRACE_RECEIVER_PASS", 1.0),
                     ("DEPTH_FACE_CULL", 1.0),
-                    ("LAYER_BEHIND", if cfg!(target_os = "macos") { 0.0 } else { 2.0 }),
+                    ("LAYER_BEHIND", 2.0),
                 ],
                 ..base("prepass contact normals", depth_normal_vs, "fs_depth_contact_normal")
             })
@@ -9616,7 +9617,7 @@ impl Backend {
                     ("DEPTH_CONTACT_ALPHA", SCREEN_SOLID_ALPHA),
                     ("TRACE_RECEIVER_PASS", 1.0),
                     ("DEPTH_FACE_CULL", 1.0),
-                    ("LAYER_BEHIND", if cfg!(target_os = "macos") { 0.0 } else { 1.0 }),
+                    ("LAYER_BEHIND", 1.0),
                 ],
                 ..base("prepass solid normals", depth_normal_vs, "fs_depth_contact_normal")
             })
@@ -17246,13 +17247,7 @@ impl Backend {
                     self.indirect_cpu[a..b].sort_unstable_by_key(|d| (d.first_index, d.index_count, d.base_vertex, d.first_instance));
                 }
             };
-            let n_rigged_blend = (lists.blend_depth as u32).min(rg.blend.1);
-            let blend_rigged = (rg.blend.0, n_rigged_blend);
-            let blend_static = (
-                rg.blend.0 + u64::from(n_rigged_blend) * stride as u64,
-                rg.blend.1 - n_rigged_blend,
-            );
-            let main_coalesce_ranges = [rg.opaque, rg.opaque_2s, rg.mask, rg.mask_2s, blend_rigged, blend_static, rg.blend_under];
+            let main_coalesce_ranges = [rg.opaque, rg.opaque_2s, rg.mask, rg.mask_2s];
             for r in main_coalesce_ranges {
                 sort_range(r);
             }
@@ -17339,21 +17334,26 @@ impl Backend {
             while sz < ir_bytes {
                 sz *= 2;
             }
-            self.instance_records = self.device.create_buffer(&wgpu::BufferDescriptor {
+            let scope = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+            let next = self.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("instance records"),
                 size: sz,
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            self.records_bind_group = Self::make_records_bg(
-                &self.device,
-                &self.records_layout,
-                &scene,
-                self.cull.masks().0,
-                &self.instance_records,
-            );
+            if pollster::block_on(scope.pop()).is_none() {
+                let bg = Self::make_records_bg(
+                    &self.device,
+                    &self.records_layout,
+                    &scene,
+                    self.cull.masks().0,
+                    &next,
+                );
+                self.instance_records = next;
+                self.records_bind_group = bg;
+            }
         }
-        if ir_bytes > 0 {
+        if ir_bytes > 0 && ir_bytes <= self.instance_records.size() {
             self.queue
                 .write_buffer(&self.instance_records, 0, bytemuck::cast_slice(&self.instance_records_cpu));
         }
@@ -18758,7 +18758,7 @@ impl Backend {
                         },
                     })],
                     depth_stencil_attachment: None,
-                    timestamp_writes: None,
+                    timestamp_writes: ts_span(&self.timer, None, Some(MARK_SSAO_END)),
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
@@ -20709,7 +20709,7 @@ impl Backend {
                 "scene b",
                 last && whole,
                 into,
-                ts_span(&self.timer, Some(MARK_GLOW_END), (!split && !st_on).then_some(MARK_BLEND_END)),
+                ts_span(&self.timer, Some(MARK_GLOW_END), (!split && !st_on && whole).then_some(MARK_BLEND_END)),
             );
             bind_mesh(&mut pass, &self.groups.b);
             if let Some((ssr, gbg)) = reflections {
@@ -20749,7 +20749,14 @@ impl Backend {
                 } else {
                     "scene b, reflections on"
                 };
-                pass = begin_scene_b(&mut encoder, &self.targets, label, last, false);
+                pass = begin_scene_b_into(
+                    &mut encoder,
+                    &self.targets,
+                    label,
+                    last,
+                    None,
+                    ts_span(&self.timer, None, (!split && !st_on).then_some(MARK_BLEND_END)),
+                );
                 bind_mesh(&mut pass, water_copy.map_or(&self.groups.b, |(water_group, _)| water_group));
             }
             let (water_pipe, water_unclipped) = match &folded_water {

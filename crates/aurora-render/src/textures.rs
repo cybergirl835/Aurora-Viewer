@@ -1707,7 +1707,8 @@ pub struct TextureTable {
 }
 
 /// Vertex reads of material textures add the location table to the
-/// scene's seven vertex storage buffers (frame and six record bindings).
+/// scene's seven base vertex storage buffers (frame and six record bindings;
+/// record binding 7 is enabled on macOS only when the limit is >= 9).
 pub(crate) fn vertex_textures(limits: &wgpu::Limits) -> bool {
     limits.max_storage_buffers_per_shader_stage >= 8
 }
@@ -1990,7 +1991,8 @@ impl TextureTable {
     fn ask_for_page(&mut self, key: PageKey) -> bool {
         match self.requests.ask(key, Instant::now()) {
             Ask::Send => {
-                if self.worker.make(key, self.store.next_page_layers(key)) {
+                let layers = if self.requests.failed.contains_key(&key) { 1 } else { self.store.next_page_layers(key) };
+                if self.worker.make(key, layers) {
                     true
                 } else {
                     self.requests.done(key);
